@@ -215,14 +215,29 @@ la sincronización de gasolina se programa en el workflow
 El workflow llama al mismo endpoint protegido de Vercel y conserva el resto de cron
 diarios en `vercel.json`.
 
-Configura en **Settings → Secrets and variables → Actions**:
+#### Configuración paso a paso
 
-- El secreto `CRON_SECRET`, con exactamente el mismo valor configurado en Vercel.
-- La variable opcional `LLENOPORFA_API_URL`, si la API usa un dominio distinto de
-  `https://lleno-porfa.vercel.app`.
+1. En Vercel, abre **Project Settings → Environment Variables** y crea
+   `CRON_SECRET` para el entorno **Production**. Usa un valor largo y aleatorio y
+   vuelve a desplegar si la variable se añade después del último despliegue.
+2. En GitHub, abre **Settings → Secrets and variables → Actions → Secrets**,
+   selecciona **New repository secret** y crea `CRON_SECRET` con exactamente el
+   mismo valor que en Vercel. No lo guardes en `vars`, en el repositorio ni en el
+   README.
+3. Si la API no está disponible en `https://lleno-porfa.vercel.app`, abre
+   **Settings → Secrets and variables → Actions → Variables**, selecciona
+   **New repository variable** y crea `LLENOPORFA_API_URL` con la URL absoluta de
+   la API, por ejemplo `https://mio.dominio.com`.
+4. Comprueba que GitHub Actions está habilitado y que el workflow está en la rama
+   por defecto. El archivo es
+   [`.github/workflows/sync-gas.yml`](.github/workflows/sync-gas.yml).
+5. Para probarlo sin esperar al próximo horario, abre **Actions → Sync gas prices →
+   Run workflow → Run workflow**. Revisa el log del paso **Trigger gas
+   synchronization** y después consulta `/api/sync/status`.
 
-El workflow se puede lanzar también manualmente desde la pestaña **Actions** para
-comprobar la configuración. Las expresiones `schedule` de GitHub Actions usan UTC.
+El workflow programado se ejecuta cada cuatro horas, en el minuto 17 (`17 */4 * * *`),
+y las expresiones `schedule` de GitHub Actions usan UTC. GitHub puede iniciar un
+workflow programado con cierto retraso durante periodos de alta carga.
 
 ## Aplicación nativa
 
