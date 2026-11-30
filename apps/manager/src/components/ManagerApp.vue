@@ -541,7 +541,7 @@ const activeChartTooltip = computed(() => {
         </form>
 
         <p class="login-hint">
-          Por defecto en desarrollo: <code>llenoporfa_admin_2026</code> o el valor de <code>MANAGER_SECRET</code> en Vercel.
+          Introduce el valor configurado en <code>MANAGER_SECRET</code> para este entorno.
         </p>
       </div>
     </div>

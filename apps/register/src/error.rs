@@ -12,6 +12,7 @@ pub struct ErrorPayload {
 pub enum ApiError {
     BadRequest(String),
     Unauthorized(String),
+    Configuration(String),
     MethodNotAllowed,
     Internal(String),
 }
@@ -21,6 +22,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST, // 400
             ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED, // 401
+            ApiError::Configuration(_) => StatusCode::SERVICE_UNAVAILABLE, // 503
             ApiError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED, // 405
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR, // 500
         }
@@ -30,6 +32,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(_) => "BAD_REQUEST",
             ApiError::Unauthorized(_) => "UNAUTHORIZED",
+            ApiError::Configuration(_) => "CONFIGURATION_ERROR",
             ApiError::MethodNotAllowed => "METHOD_NOT_ALLOWED",
             ApiError::Internal(_) => "INTERNAL_ERROR",
         }
@@ -39,6 +42,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(msg) => msg.clone(),
             ApiError::Unauthorized(msg) => msg.clone(),
+            ApiError::Configuration(msg) => msg.clone(),
             ApiError::MethodNotAllowed => {
                 "Method not allowed. Only POST, GET and OPTIONS are supported.".to_string()
             }

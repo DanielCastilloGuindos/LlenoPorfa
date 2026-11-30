@@ -55,7 +55,14 @@ export async function handleRegisterEvent(req: Request): Promise<Response> {
 }
 
 export async function handleRegisterStats(req: Request, url: URL): Promise<Response> {
-  const expectedSecret = process.env.MANAGER_SECRET || 'llenoporfa_admin_2026';
+  const expectedSecret = process.env.MANAGER_SECRET?.trim();
+  if (!expectedSecret) {
+    return new Response(JSON.stringify({ error: 'MANAGER_SECRET is not configured' }), {
+      status: 503,
+      headers: corsHeaders,
+    });
+  }
+
   const authHeader = req.headers.get('authorization') || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 

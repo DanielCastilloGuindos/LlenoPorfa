@@ -24,8 +24,12 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
     }
 
     // 2. Authentication via MANAGER_SECRET
-    let expected_secret = std::env::var("MANAGER_SECRET")
-        .unwrap_or_else(|_| "llenoporfa_admin_2026".to_string());
+    let expected_secret = match std::env::var("MANAGER_SECRET") {
+        Ok(secret) if !secret.trim().is_empty() => secret,
+        _ => {
+            return Ok(ApiError::Configuration("MANAGER_SECRET is not configured".to_string()).into_response());
+        }
+    };
 
     let auth_header = req.headers().get("authorization").and_then(|h| h.to_str().ok());
     let is_authorized = match auth_header {
