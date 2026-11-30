@@ -60,6 +60,7 @@ export interface Station {
     dataQuality?: string;
     priceQuality?: string;
     isEstimated?: boolean;
+    sourceUpdatedAt?: string | null;
     [key: string]: any;
   };
 }

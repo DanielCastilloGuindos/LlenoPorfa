@@ -246,8 +246,8 @@ export class LibSqlStationRepository implements StationRepository {
         INSERT INTO station_daily_prices (
           id, station_id, recorded_date, gasoline_95, gasoline_98,
           diesel_a, diesel_premium, glp, gnc, electric_kwh_price,
-          hydrogen_kg_price, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           hydrogen_kg_price, source_date, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(station_id, recorded_date) DO UPDATE SET
           gasoline_95 = excluded.gasoline_95,
           gasoline_98 = excluded.gasoline_98,
@@ -256,8 +256,9 @@ export class LibSqlStationRepository implements StationRepository {
           glp = excluded.glp,
           gnc = excluded.gnc,
           electric_kwh_price = excluded.electric_kwh_price,
-          hydrogen_kg_price = excluded.hydrogen_kg_price,
-          created_at = excluded.created_at
+           hydrogen_kg_price = excluded.hydrogen_kg_price,
+           source_date = excluded.source_date,
+           created_at = excluded.created_at
       `,
       args: [
         price.id,
@@ -270,8 +271,9 @@ export class LibSqlStationRepository implements StationRepository {
         price.prices.glp ?? null,
         price.prices.gnc ?? null,
         price.prices.electric_kwh ?? null,
-        price.prices.hydrogen_kg ?? null,
-        price.createdAt,
+         price.prices.hydrogen_kg ?? null,
+         price.sourceDate ?? null,
+         price.createdAt,
       ],
     });
   }
@@ -286,8 +288,8 @@ export class LibSqlStationRepository implements StationRepository {
           INSERT INTO station_daily_prices (
             id, station_id, recorded_date, gasoline_95, gasoline_98,
             diesel_a, diesel_premium, glp, gnc, electric_kwh_price,
-            hydrogen_kg_price, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             hydrogen_kg_price, source_date, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(station_id, recorded_date) DO UPDATE SET
             gasoline_95 = excluded.gasoline_95,
             gasoline_98 = excluded.gasoline_98,
@@ -296,8 +298,9 @@ export class LibSqlStationRepository implements StationRepository {
             glp = excluded.glp,
             gnc = excluded.gnc,
             electric_kwh_price = excluded.electric_kwh_price,
-            hydrogen_kg_price = excluded.hydrogen_kg_price,
-            created_at = excluded.created_at
+             hydrogen_kg_price = excluded.hydrogen_kg_price,
+             source_date = excluded.source_date,
+             created_at = excluded.created_at
         `,
         args: [
           p.id,
@@ -310,8 +313,9 @@ export class LibSqlStationRepository implements StationRepository {
           p.prices.glp ?? null,
           p.prices.gnc ?? null,
           p.prices.electric_kwh ?? null,
-          p.prices.hydrogen_kg ?? null,
-          p.createdAt,
+           p.prices.hydrogen_kg ?? null,
+           p.sourceDate ?? null,
+           p.createdAt,
         ],
       }));
 
@@ -334,6 +338,7 @@ export class LibSqlStationRepository implements StationRepository {
       id: String(row.id),
       stationId: String(row.station_id),
       recordedDate: String(row.recorded_date),
+      sourceDate: row.source_date === null || row.source_date === undefined ? null : String(row.source_date),
       prices: {
         g95_e5: row.gasoline_95 !== null ? Number(row.gasoline_95) : null,
         g98_e5: row.gasoline_98 !== null ? Number(row.gasoline_98) : null,

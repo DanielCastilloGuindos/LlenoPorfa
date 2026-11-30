@@ -108,6 +108,7 @@ export class OsmOverpassClient {
         id: `${stationId}_${today}`,
         stationId,
         recordedDate: today,
+        sourceDate: null,
         prices: {
           g95_e5: null,
           g98_e5: null,
@@ -206,6 +207,7 @@ export class OsmOverpassClient {
       id: `${p.id}_${today}`,
       stationId: p.id,
       recordedDate: today,
+      sourceDate: null,
       prices: p.prices,
       createdAt: now,
     }));

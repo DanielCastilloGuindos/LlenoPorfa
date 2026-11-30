@@ -37,6 +37,8 @@ export interface StationsApiResponse {
 
 export interface StationHistoryPoint {
   date: string;
+  observed_at: number;
+  source_date?: string | null;
   prices: FuelPrices;
   brent_usd?: number | null;
   eur_usd?: number | null;

@@ -33,6 +33,8 @@ export class GetStationHistoryUseCase {
       const crude = crudeMap.get(sp.recordedDate);
       return {
         date: sp.recordedDate,
+        observed_at: sp.createdAt,
+        source_date: sp.sourceDate ?? null,
         prices: sp.prices,
         brent_usd: crude?.brent ?? null,
         eur_usd: crude?.eurUsd ?? null,

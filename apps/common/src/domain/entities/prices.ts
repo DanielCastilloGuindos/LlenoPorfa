@@ -4,6 +4,7 @@ export interface StationDailyPrice {
   id: string;
   stationId: string;
   recordedDate: string; // YYYY-MM-DD
+  sourceDate?: string | null;
   prices: FuelPrices;
   createdAt: number;
 }

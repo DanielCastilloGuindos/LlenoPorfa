@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS station_daily_prices (
   gnc REAL,
   electric_kwh_price REAL,
   hydrogen_kg_price REAL,
+  source_date TEXT,
   created_at INTEGER NOT NULL,
   UNIQUE(station_id, recorded_date)
 );

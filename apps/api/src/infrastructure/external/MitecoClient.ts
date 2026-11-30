@@ -52,6 +52,7 @@ export class MitecoClient {
     }
 
     const items: MitecoRawStation[] = rawData.ListaEESSPrecio || [];
+    const sourceDate = typeof rawData.Fecha === 'string' ? rawData.Fecha.trim() : null;
     const now = Date.now();
     const today = new Date().toISOString().split('T')[0];
 
@@ -104,6 +105,7 @@ export class MitecoClient {
           dataSource: 'MITECO',
           dataQuality: 'official',
           priceQuality: 'official',
+          sourceUpdatedAt: sourceDate,
         },
         prices: fuelPrices,
       });
@@ -112,6 +114,7 @@ export class MitecoClient {
         id: `${stationId}_${today}`,
         stationId,
         recordedDate: today,
+        sourceDate,
         prices: fuelPrices,
         createdAt: now,
       });

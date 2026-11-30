@@ -210,6 +210,7 @@ export class DgtDatexClient {
       id: `${h.id}_${today}`,
       stationId: h.id,
       recordedDate: today,
+      sourceDate: null,
       prices: h.prices,
       createdAt: now,
     }));

@@ -52,6 +52,7 @@ export interface StationMetadata {
   dataQuality?: StationDataQuality;
   priceQuality?: StationDataQuality;
   isEstimated?: boolean;
+  sourceUpdatedAt?: string | null;
   operatorWebsite?: string;
   phone?: string;
   paymentMethods?: string[];

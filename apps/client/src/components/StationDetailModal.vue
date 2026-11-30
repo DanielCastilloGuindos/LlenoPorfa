@@ -73,6 +73,7 @@ const syncLabel = computed(() => {
 });
 
 const dataSourceLabel = computed(() => props.station?.metadata?.dataSource ?? null);
+const sourceUpdatedLabel = computed(() => props.station?.metadata?.sourceUpdatedAt ?? null);
 const hasEstimatedPrices = computed(() => {
   const metadata = props.station?.metadata;
   return metadata?.isEstimated === true || metadata?.priceQuality === 'estimated' || metadata?.dataQuality === 'fallback';
@@ -341,6 +342,7 @@ watch(
             <Info v-if="hasEstimatedPrices" :size="12" aria-hidden="true" />
             <span v-if="dataSourceLabel">Fuente: {{ dataSourceLabel }}</span>
             <span v-if="hasEstimatedPrices"> · Precio estimado o de respaldo</span>
+            <span v-if="sourceUpdatedLabel"> · Publicado: {{ sourceUpdatedLabel }}</span>
           </div>
           <div class="prices-grid">
             <div class="fuel-price-card" :class="{ empty: !station.prices.g95_e5 }">
