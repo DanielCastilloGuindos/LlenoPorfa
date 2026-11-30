@@ -543,6 +543,7 @@ onMounted(async () => {
       display: flex;
       flex-direction: column;
       position: relative;
+      --map-controls-top: calc(var(--safe-top) + 70px);
     }
 
     .map-mobile-search-controls {
@@ -595,6 +596,8 @@ onMounted(async () => {
       position: relative;
       display: flex;
       flex-direction: column;
+      // Align map controls with the visible fuel-filter row in the sidebar.
+      --map-controls-top: 120px;
     }
 
     .map-mobile-search-controls {

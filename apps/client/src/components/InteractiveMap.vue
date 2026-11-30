@@ -742,7 +742,7 @@ onBeforeUnmount(() => {
 // Floating controls on the right
 .map-controls {
   position: absolute;
-  top: calc(var(--safe-top) + 12px);
+  top: var(--map-controls-top, calc(var(--safe-top) + 12px));
   right: 12px;
   z-index: 400;
   display: flex;
@@ -750,11 +750,11 @@ onBeforeUnmount(() => {
   gap: 6px;
 
   @include mobile {
-    top: calc(var(--safe-top) + 70px);
+    top: var(--map-controls-top, calc(var(--safe-top) + 70px));
   }
 
   @include desktop {
-    top: 20px;
+    top: var(--map-controls-top, 20px);
     right: 20px;
   }
 
