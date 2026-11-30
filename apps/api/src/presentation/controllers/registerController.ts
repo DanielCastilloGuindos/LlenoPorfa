@@ -1,4 +1,12 @@
-import { corsHeaders } from './stationsController.js';
+import {
+  consumeRegisterRateLimit,
+  isAllowedRegisterOrigin,
+  MAX_REGISTER_BODY_BYTES,
+  MAX_REGISTER_EVENTS,
+  MAX_REGISTER_FIELD_LENGTH,
+  MAX_REGISTER_METADATA_BYTES,
+  registerCorsHeaders,
+} from '../http/registerSecurity.js';
 
 // Local in-memory or graceful handler for telemetry in local dev
 interface TelemetryEvent {
@@ -19,47 +27,99 @@ interface TelemetryEvent {
 const inMemoryEvents: TelemetryEvent[] = [];
 
 export async function handleRegisterEvent(req: Request): Promise<Response> {
+  const origin = req.headers.get('origin');
+  const headers = registerCorsHeaders(origin);
+
+  if (!isAllowedRegisterOrigin(origin)) {
+    return new Response(JSON.stringify({ error: 'Origin not allowed' }), { status: 403, headers });
+  }
+
+  if (!consumeRegisterRateLimit(req)) {
+    return new Response(JSON.stringify({ error: 'Too many telemetry requests' }), { status: 429, headers });
+  }
+
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > MAX_REGISTER_BODY_BYTES) {
+    return new Response(JSON.stringify({ error: 'Telemetry payload is too large' }), { status: 413, headers });
+  }
+
   try {
-    const body: any = await req.json();
+    const bodyText = await req.text();
+    if (new TextEncoder().encode(bodyText).byteLength > MAX_REGISTER_BODY_BYTES) {
+      return new Response(JSON.stringify({ error: 'Telemetry payload is too large' }), { status: 413, headers });
+    }
+
+    const body: any = JSON.parse(bodyText);
     const incoming = Array.isArray(body) ? body : body.events || [body];
+    if (!Array.isArray(incoming) || incoming.length === 0 || incoming.length > MAX_REGISTER_EVENTS) {
+      return new Response(JSON.stringify({ error: `Telemetry must contain between 1 and ${MAX_REGISTER_EVENTS} events` }), {
+        status: 400,
+        headers,
+      });
+    }
+
+    const validEvents = incoming.every((event) => {
+      if (!event || typeof event !== 'object') return false;
+      if (![event.device_id, event.session_id, event.event_type].every((value) => typeof value === 'string' && value.trim())) {
+        return false;
+      }
+
+      const stringFields = [event.device_id, event.session_id, event.event_type, event.station_id, event.station_brand, event.fuel_type, event.province];
+      if (stringFields.some((value) => value !== undefined && (typeof value !== 'string' || value.length > MAX_REGISTER_FIELD_LENGTH))) {
+        return false;
+      }
+
+      if (event.lat !== undefined && (typeof event.lat !== 'number' || !Number.isFinite(event.lat) || event.lat < -90 || event.lat > 90)) return false;
+      if (event.lng !== undefined && (typeof event.lng !== 'number' || !Number.isFinite(event.lng) || event.lng < -180 || event.lng > 180)) return false;
+      if (event.metadata !== undefined && new TextEncoder().encode(JSON.stringify(event.metadata)).byteLength > MAX_REGISTER_METADATA_BYTES) return false;
+      return true;
+    });
+
+    if (!validEvents) {
+      return new Response(JSON.stringify({ error: 'Telemetry event contains invalid fields' }), { status: 400, headers });
+    }
 
     for (const ev of incoming) {
-      if (ev && ev.event_type) {
-        inMemoryEvents.push({
-          id: ev.id || `ev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          created_at: ev.created_at || Date.now(),
-          device_id: ev.device_id || 'dev-device',
-          session_id: ev.session_id || 'dev-session',
-          event_type: ev.event_type,
-          station_id: ev.station_id,
-          station_brand: ev.station_brand,
-          fuel_type: ev.fuel_type,
-          province: ev.province,
-          lat: ev.lat,
-          lng: ev.lng,
-          metadata_json: ev.metadata_json ? JSON.stringify(ev.metadata_json) : undefined,
-        });
-      }
+      inMemoryEvents.push({
+        id: ev.id || `ev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        created_at: ev.created_at || Date.now(),
+        device_id: ev.device_id,
+        session_id: ev.session_id,
+        event_type: ev.event_type,
+        station_id: ev.station_id,
+        station_brand: ev.station_brand,
+        fuel_type: ev.fuel_type,
+        province: ev.province,
+        lat: ev.lat,
+        lng: ev.lng,
+        metadata_json: ev.metadata !== undefined ? JSON.stringify(ev.metadata) : undefined,
+      });
     }
 
     return new Response(JSON.stringify({ status: 'ok', ingested: incoming.length }), {
       status: 200,
-      headers: corsHeaders,
+      headers,
     });
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message || 'Invalid JSON' }), {
       status: 400,
-      headers: corsHeaders,
+      headers,
     });
   }
 }
 
 export async function handleRegisterStats(req: Request, url: URL): Promise<Response> {
+  const origin = req.headers.get('origin');
+  const headers = registerCorsHeaders(origin);
+  if (!isAllowedRegisterOrigin(origin)) {
+    return new Response(JSON.stringify({ error: 'Origin not allowed' }), { status: 403, headers });
+  }
+
   const expectedSecret = process.env.MANAGER_SECRET?.trim();
   if (!expectedSecret) {
     return new Response(JSON.stringify({ error: 'MANAGER_SECRET is not configured' }), {
       status: 503,
-      headers: corsHeaders,
+      headers,
     });
   }
 
@@ -69,7 +129,7 @@ export async function handleRegisterStats(req: Request, url: URL): Promise<Respo
   if (token !== expectedSecret) {
     return new Response(JSON.stringify({ error: 'Unauthorized: Invalid MANAGER_SECRET' }), {
       status: 401,
-      headers: corsHeaders,
+      headers,
     });
   }
 
@@ -190,8 +250,8 @@ export async function handleRegisterStats(req: Request, url: URL): Promise<Respo
     storage_mode: 'local_clean_architecture',
   };
 
-  return new Response(JSON.stringify(response), {
-    status: 200,
-    headers: corsHeaders,
+    return new Response(JSON.stringify(response), {
+      status: 200,
+      headers,
   });
 }

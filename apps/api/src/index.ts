@@ -15,6 +15,7 @@ import {
   handleRegisterEvent,
   handleRegisterStats,
 } from './presentation/controllers/registerController.js';
+import { isAllowedRegisterOrigin, registerCorsHeaders } from './presentation/http/registerSecurity.js';
 import {
   handleGetSyncStatus,
   handleSyncAll,
@@ -51,6 +52,15 @@ const server = serve({
     const method = req.method.toUpperCase();
 
     if (method === 'OPTIONS') {
+      if (pathname === '/api/register/event' || pathname === '/api/register/stats') {
+        const origin = req.headers.get('origin');
+        const headers = registerCorsHeaders(origin);
+        if (!isAllowedRegisterOrigin(origin)) {
+          return new Response(JSON.stringify({ error: 'Origin not allowed' }), { status: 403, headers });
+        }
+        return new Response(null, { status: 204, headers });
+      }
+
       return new Response(null, {
         status: 204,
         headers: {

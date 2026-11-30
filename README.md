@@ -112,6 +112,7 @@ El archivo [`.env.example`](.env.example) contiene la configuración principal d
 | `TURSO_AUTH_TOKEN` | Producción | Token de acceso a Turso/libSQL. |
 | `CRON_SECRET` | Producción | Protege las sincronizaciones invocadas por Vercel Cron. |
 | `MANAGER_SECRET` | Producción | Secreto Bearer para las métricas de `/api/register/stats`; debe definirse en producción. |
+| `CORS_ALLOWED_ORIGINS` | Producción/opcional | Lista separada por comas de orígenes autorizados para telemetría y manager. |
 | `ENABLE_CRON_SYNC` | Local | Activa el scheduler interno cuando vale `true` o `1`. |
 | `OILPRICEAPI_KEY` | Opcional | Activa la fuente OilPriceAPI antes de usar Yahoo Finance. |
 | `PUBLIC_API_URL` | Cliente nativo | Base de API opcional para Capacitor; en web se usan rutas relativas. |

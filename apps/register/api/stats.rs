@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use vercel_runtime::{run, Body, Error, Request, Response, StatusCode};
-use register_lib::{db, error::ApiError};
+use register_lib::{db, error::ApiError, security};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -8,26 +8,34 @@ async fn main() -> Result<(), Error> {
 }
 
 pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
+    let origin = security::allowed_origin(&req);
+
+    if !security::is_allowed_origin(&req) {
+        return Ok(ApiError::Forbidden("Origin not allowed".to_string()).into_response_with_origin(None));
+    }
+
     // 1. CORS Preflight
     if req.method() == "OPTIONS" {
-        return Ok(Response::builder()
+        let mut builder = Response::builder()
             .status(StatusCode::OK)
-            .header("Access-Control-Allow-Origin", "*")
             .header("Access-Control-Allow-Methods", "GET, OPTIONS")
             .header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-            .body(Body::Empty)
-            .unwrap_or_else(|_| Response::new(Body::Empty)));
+            .header("Access-Control-Max-Age", "600");
+        if let Some(origin) = origin.as_deref() {
+            builder = builder.header("Access-Control-Allow-Origin", origin).header("Vary", "Origin");
+        }
+        return Ok(builder.body(Body::Empty).unwrap_or_else(|_| Response::new(Body::Empty)));
     }
 
     if req.method() != "GET" {
-        return Ok(ApiError::MethodNotAllowed.into_response());
+        return Ok(ApiError::MethodNotAllowed.into_response_with_origin(origin.as_deref()));
     }
 
     // 2. Authentication via MANAGER_SECRET
     let expected_secret = match std::env::var("MANAGER_SECRET") {
         Ok(secret) if !secret.trim().is_empty() => secret,
         _ => {
-            return Ok(ApiError::Configuration("MANAGER_SECRET is not configured".to_string()).into_response());
+            return Ok(ApiError::Configuration("MANAGER_SECRET is not configured".to_string()).into_response_with_origin(origin.as_deref()));
         }
     };
 
@@ -41,7 +49,7 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
     };
 
     if !is_authorized {
-        return Ok(ApiError::Unauthorized("Invalid or missing Authorization header Bearer token".to_string()).into_response());
+        return Ok(ApiError::Unauthorized("Invalid or missing Authorization header Bearer token".to_string()).into_response_with_origin(origin.as_deref()));
     }
 
     // 3. Query param `days` (default 30)
@@ -60,11 +68,14 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
 
     let body_str = serde_json::to_string(&stats).unwrap_or_else(|_| "{\"ok\":false}".to_string());
 
-    let response = Response::builder()
+    let mut builder = Response::builder()
         .status(StatusCode::OK)
         .header("Content-Type", "application/json; charset=utf-8")
-        .header("Access-Control-Allow-Origin", "*")
-        .header("Cache-Control", "no-cache, no-store, must-revalidate")
+        .header("Cache-Control", "no-cache, no-store, must-revalidate");
+    if let Some(origin) = origin.as_deref() {
+        builder = builder.header("Access-Control-Allow-Origin", origin).header("Vary", "Origin");
+    }
+    let response = builder
         .body(Body::from(body_str))
         .unwrap_or_else(|_| Response::new(Body::from("{\"ok\":false}")));
 
