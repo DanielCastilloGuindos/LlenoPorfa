@@ -109,6 +109,8 @@ export class DgtDatexClient {
           lastSyncedAt: now,
           metadata: {
             connectors,
+            dataSource: 'DGT DATEX II',
+            dataQuality: 'official',
           },
           prices: {
             g95_e5: null,
@@ -156,6 +158,10 @@ export class DgtDatexClient {
             { standard: 'CCS2', powerKw: 150, count: 4, status: 'available' },
             { standard: 'CHAdeMO', powerKw: 50, count: 1, status: 'available' },
           ],
+          dataSource: 'llenoPorfa · fallback',
+          dataQuality: 'fallback',
+          priceQuality: 'estimated',
+          isEstimated: true,
         },
         prices: {
           g95_e5: null,
@@ -184,6 +190,10 @@ export class DgtDatexClient {
         lastSyncedAt: now,
         metadata: {
           connectors: [{ standard: 'CCS2', powerKw: 350, count: 6, status: 'available' }],
+          dataSource: 'llenoPorfa · fallback',
+          dataQuality: 'fallback',
+          priceQuality: 'estimated',
+          isEstimated: true,
         },
         prices: {
           g95_e5: null,

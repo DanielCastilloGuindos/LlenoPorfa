@@ -43,9 +43,15 @@ export interface HydrogenDispenser {
   status?: 'available' | 'out_of_order' | 'unknown';
 }
 
+export type StationDataQuality = 'official' | 'community' | 'estimated' | 'fallback';
+
 export interface StationMetadata {
   connectors?: ElectricConnector[];
   dispensers?: HydrogenDispenser[];
+  dataSource?: string;
+  dataQuality?: StationDataQuality;
+  priceQuality?: StationDataQuality;
+  isEstimated?: boolean;
   operatorWebsite?: string;
   phone?: string;
   paymentMethods?: string[];

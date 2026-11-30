@@ -11,6 +11,7 @@ import {
   Fuel,
   Plus,
   RefreshCw,
+  Info,
 } from 'lucide-vue-next';
 import type { Station } from '../types';
 import { useFavorites } from '../composables/useFavorites';
@@ -69,6 +70,12 @@ const syncLabel = computed(() => {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
+});
+
+const dataSourceLabel = computed(() => props.station?.metadata?.dataSource ?? null);
+const hasEstimatedPrices = computed(() => {
+  const metadata = props.station?.metadata;
+  return metadata?.isEstimated === true || metadata?.priceQuality === 'estimated' || metadata?.dataQuality === 'fallback';
 });
 
 // Contextual money breakdown for this station vs crude & official taxes
@@ -329,6 +336,11 @@ watch(
           >
             <RefreshCw :size="12" aria-hidden="true" />
             <span>Sincronizado por llenoPorfa · {{ syncLabel }}</span>
+          </div>
+          <div v-if="dataSourceLabel || hasEstimatedPrices" class="data-provenance-note">
+            <Info v-if="hasEstimatedPrices" :size="12" aria-hidden="true" />
+            <span v-if="dataSourceLabel">Fuente: {{ dataSourceLabel }}</span>
+            <span v-if="hasEstimatedPrices"> · Precio estimado o de respaldo</span>
           </div>
           <div class="prices-grid">
             <div class="fuel-price-card" :class="{ empty: !station.prices.g95_e5 }">
@@ -818,6 +830,14 @@ watch(
     color: var(--text-muted);
     font-size: 0.7rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .data-provenance-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: 0.7rem;
   }
 
   .prices-grid {

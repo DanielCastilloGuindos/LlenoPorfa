@@ -56,6 +56,10 @@ export interface Station {
       pressureBar: number;
       status?: string;
     }>;
+    dataSource?: string;
+    dataQuality?: string;
+    priceQuality?: string;
+    isEstimated?: boolean;
     [key: string]: any;
   };
 }

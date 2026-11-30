@@ -100,6 +100,11 @@ export class MitecoClient {
         isOpen24h: open24h,
         isActive: true,
         lastSyncedAt: now,
+        metadata: {
+          dataSource: 'MITECO',
+          dataQuality: 'official',
+          priceQuality: 'official',
+        },
         prices: fuelPrices,
       });
 

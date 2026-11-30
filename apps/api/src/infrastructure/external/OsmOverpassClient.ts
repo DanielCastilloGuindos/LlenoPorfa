@@ -88,6 +88,10 @@ export class OsmOverpassClient {
         lastSyncedAt: now,
         metadata: {
           dispensers,
+          dataSource: 'OpenStreetMap / Overpass',
+          dataQuality: 'community',
+          priceQuality: 'estimated',
+          isEstimated: true,
           operatorWebsite: tags.website,
         },
         prices: {
@@ -147,6 +151,10 @@ export class OsmOverpassClient {
             { pressureBar: 700, status: 'available' },
             { pressureBar: 350, status: 'available' },
           ],
+          dataSource: 'llenoPorfa · fallback',
+          dataQuality: 'fallback',
+          priceQuality: 'estimated',
+          isEstimated: true,
         },
         prices: {
           g95_e5: null,
@@ -178,6 +186,10 @@ export class OsmOverpassClient {
             { pressureBar: 350, status: 'available' },
             { pressureBar: 700, status: 'available' },
           ],
+          dataSource: 'llenoPorfa · fallback',
+          dataQuality: 'fallback',
+          priceQuality: 'estimated',
+          isEstimated: true,
         },
         prices: {
           g95_e5: null,
