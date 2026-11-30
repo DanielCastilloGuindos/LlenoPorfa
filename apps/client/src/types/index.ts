@@ -43,6 +43,8 @@ export interface Station {
   selected_fuel_price: number | null;
   price_tier: PriceTier | null;
   smart_score: number | null;
+  last_synced_at?: number | null;
+  lastSyncedAt?: number | null;
   metadata?: {
     connectors?: Array<{
       standard: string;

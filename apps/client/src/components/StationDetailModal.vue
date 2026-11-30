@@ -10,6 +10,7 @@ import {
   Zap,
   Fuel,
   Plus,
+  RefreshCw,
 } from 'lucide-vue-next';
 import type { Station } from '../types';
 import { useFavorites } from '../composables/useFavorites';
@@ -56,6 +57,19 @@ const isFav = computed(() => (props.station ? isFavorite(props.station.id) : fal
 const savings = computed(() =>
   props.station ? calculateTankSavings(props.station.selected_fuel_price) : 0
 );
+
+const syncLabel = computed(() => {
+  const timestamp = props.station?.last_synced_at ?? props.station?.lastSyncedAt;
+  if (!timestamp) return null;
+
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat('es-ES', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+});
 
 // Contextual money breakdown for this station vs crude & official taxes
 const stationBreakdown = computed(() => {
@@ -308,6 +322,14 @@ watch(
         <!-- All fuel prices catalog -->
         <div class="prices-section">
           <h4 class="section-heading">Precios actuales</h4>
+          <div
+            v-if="syncLabel"
+            class="data-sync-note"
+            title="Indica cuándo llenoPorfa recibió y guardó los últimos datos disponibles"
+          >
+            <RefreshCw :size="12" aria-hidden="true" />
+            <span>Sincronizado por llenoPorfa · {{ syncLabel }}</span>
+          </div>
           <div class="prices-grid">
             <div class="fuel-price-card" :class="{ empty: !station.prices.g95_e5 }">
               <span class="fuel-name">Gasolina 95 E5</span>
@@ -787,6 +809,15 @@ watch(
     text-transform: uppercase;
     color: var(--text-muted);
     letter-spacing: 0.05em;
+  }
+
+  .data-sync-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .prices-grid {
