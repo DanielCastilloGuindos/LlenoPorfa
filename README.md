@@ -244,6 +244,10 @@ bun run build:vercel
 cargo check --workspace
 ```
 
+## Integración continua
+
+El workflow [`CI`](.github/workflows/ci.yml) se ejecuta en cada `push` a `main` y en cada pull request. Comprueba tests de API, typecheck, builds de las aplicaciones web y el workspace Rust. El workflow valida cambios, pero no despliega ni publica secretos.
+
 ## Limitaciones conocidas
 
 - MITECO publica precios comunicados por las estaciones; no es telemetría en tiempo real.
