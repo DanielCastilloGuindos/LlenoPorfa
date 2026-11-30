@@ -184,6 +184,8 @@ La configuración de [`vercel.json`](vercel.json) define:
 - Cron jobs de sincronización.
 - Rutas `/api/*`, `/manager/*` y recursos de la PWA.
 
+Al iniciar la API se crea el esquema base y se aplican las migraciones SQL pendientes registradas en `schema_migrations`. No es necesario ejecutar manualmente la migración de una base existente.
+
 Antes de desplegar confirma que Turso y los secretos están configurados en el entorno **Production** de Vercel.
 
 ## Comprobación después del despliegue

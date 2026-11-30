@@ -12,6 +12,7 @@
         "memory": 1024,
         "includeFiles": [
           "apps/api/src/infrastructure/database/schema.sql",
+          "apps/api/src/infrastructure/database/migrations/**",
           "apps/common/dist/**"
         ]
       }

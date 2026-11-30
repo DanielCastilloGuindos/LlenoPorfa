@@ -81,4 +81,35 @@ async function initializeSchema(client: Client): Promise<void> {
   for (const statement of statements) {
     await client.execute(statement);
   }
+
+  await runMigrations(client);
+}
+
+const migrations = [
+  {
+    id: '001_add_station_price_source_date',
+    path: fileURLToPath(new URL('./migrations/001_add_station_price_source_date.sql', import.meta.url)),
+  },
+];
+
+async function runMigrations(client: Client): Promise<void> {
+  for (const migration of migrations) {
+    const applied = await client.execute({
+      sql: 'SELECT 1 FROM schema_migrations WHERE id = ? LIMIT 1',
+      args: [migration.id],
+    });
+    if (applied.rows.length > 0) continue;
+
+    const migrationSql = readFileSync(migration.path, 'utf8').trim();
+    await client.batch(
+      [
+        { sql: migrationSql },
+        {
+          sql: 'INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)',
+          args: [migration.id, Date.now()],
+        },
+      ],
+      'write'
+    );
+  }
 }

@@ -39,7 +39,6 @@ CREATE TABLE IF NOT EXISTS station_daily_prices (
   gnc REAL,
   electric_kwh_price REAL,
   hydrogen_kg_price REAL,
-  source_date TEXT,
   created_at INTEGER NOT NULL,
   UNIQUE(station_id, recorded_date)
 );
@@ -71,3 +70,8 @@ CREATE TABLE IF NOT EXISTS sync_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sync_logs_type ON sync_logs (sync_type, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  id TEXT PRIMARY KEY,
+  applied_at INTEGER NOT NULL
+);
