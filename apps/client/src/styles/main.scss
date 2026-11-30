@@ -12,6 +12,19 @@
   z-index: 1;
 }
 
+// Keep marker composition on the GPU and let Leaflet move the existing pane
+// during gestures instead of forcing layout work for every marker.
+.leaflet-marker-pane {
+  will-change: transform;
+  contain: layout style;
+}
+
+.map--interacting .leaflet-marker-pane,
+.map--zooming .leaflet-marker-pane,
+.leaflet-zoom-animating .leaflet-marker-pane {
+  pointer-events: none !important;
+}
+
 // Free OpenStreetMap tile styling
 // 1. Dark Mode: Neutral Asphalt / Charcoal (#0A0A0B) without blue tint
 [data-theme="dark"] .leaflet-tile-pane {

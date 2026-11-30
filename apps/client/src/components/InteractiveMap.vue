@@ -28,7 +28,16 @@ let tileLayer: any = null;
 let markersLayer: any = null;
 let userMarker: any = null;
 let resizeObserver: ResizeObserver | null = null;
-const markerMap = new Map<string, any>();
+const markerMap = new Map<
+  string,
+  { marker: any; signature: string; stations: Station[] }
+>();
+let renderFrameId: number | null = null;
+let renderTimer: ReturnType<typeof setTimeout> | null = null;
+let interactionEndTimer: ReturnType<typeof setTimeout> | null = null;
+let isMapInteracting = false;
+let queuedMarkerRender = false;
+let lastObservedCenter: Coordinates | null = null;
 
 const { locationState, requestCurrentLocation } = useGeolocation();
 const { calculateTankSavings, fuel } = useStations();
@@ -67,10 +76,30 @@ const computeClusters = (stationList: Station[], zoom: number): ClusterGroup[] =
     }));
   }
 
-  // 56px radius cluster threshold for clean Airbnb / Apple Maps density
+  // 56px radius cluster threshold for clean Airbnb / Apple Maps density.
+  // The grid avoids comparing every station with every other station.
   const clusterRadius = 56;
   const groups: ClusterGroup[] = [];
   const visited = new Set<string>();
+  const positions = stationList.map((station) =>
+    mapInstance.latLngToLayerPoint([station.latitude, station.longitude])
+  );
+  const buckets = new Map<string, number[]>();
+
+  const getBucketKey = (x: number, y: number) =>
+    `${Math.floor(x / clusterRadius)}:${Math.floor(y / clusterRadius)}`;
+
+  stationList.forEach((station, index) => {
+    if (props.selectedStation?.id === station.id) return;
+    const position = positions[index];
+    const key = getBucketKey(position.x, position.y);
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.push(index);
+    } else {
+      buckets.set(key, [index]);
+    }
+  });
 
   for (let i = 0; i < stationList.length; i++) {
     const s1 = stationList[i];
@@ -90,19 +119,32 @@ const computeClusters = (stationList: Station[], zoom: number): ClusterGroup[] =
       continue;
     }
 
-    const p1 = mapInstance.latLngToLayerPoint([s1.latitude, s1.longitude]);
+    const p1 = positions[i];
     const clusterStations: Station[] = [s1];
     visited.add(s1.id);
 
-    for (let j = i + 1; j < stationList.length; j++) {
-      const s2 = stationList[j];
-      if (visited.has(s2.id) || props.selectedStation?.id === s2.id) continue;
+    const bucketX = Math.floor(p1.x / clusterRadius);
+    const bucketY = Math.floor(p1.y / clusterRadius);
 
-      const p2 = mapInstance.latLngToLayerPoint([s2.latitude, s2.longitude]);
-      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-      if (dist < clusterRadius) {
-        clusterStations.push(s2);
-        visited.add(s2.id);
+    // Only nearby buckets can contain a station within the cluster radius.
+    for (let x = bucketX - 1; x <= bucketX + 1; x++) {
+      for (let y = bucketY - 1; y <= bucketY + 1; y++) {
+        const bucket = buckets.get(`${x}:${y}`);
+        if (!bucket) continue;
+
+        for (const j of bucket) {
+          if (j <= i) continue;
+
+          const s2 = stationList[j];
+          if (visited.has(s2.id) || props.selectedStation?.id === s2.id) continue;
+
+          const p2 = positions[j];
+          const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+          if (dist < clusterRadius) {
+            clusterStations.push(s2);
+            visited.add(s2.id);
+          }
+        }
       }
     }
 
@@ -153,11 +195,24 @@ const initMap = async () => {
     center: [defaultCenter.lat, defaultCenter.lng],
     zoom: 13,
     zoomControl: false,
+    inertia: true,
+    inertiaDeceleration: 3400,
+    inertiaMaxSpeed: 2200,
+    wheelDebounceTime: 60,
+    wheelPxPerZoomLevel: 120,
+    zoomDelta: 1,
+    zoomSnap: 1,
+    fadeAnimation: true,
+    markerZoomAnimation: true,
+    zoomAnimation: true,
+    zoomAnimationThreshold: 4,
   });
 
   tileLayer = L.tileLayer(OSM_TILES, {
     attribution: ATTRIBUTION,
     maxZoom: 19,
+    noWrap: true,
+    keepBuffer: 4,
   }).addTo(mapInstance);
 
   markersLayer = L.layerGroup().addTo(mapInstance);
@@ -166,11 +221,18 @@ const initMap = async () => {
     emit('select-station', null);
   });
 
-  // Re-cluster on zoom/move
+  mapInstance.on('movestart', handleMapInteractionStart);
+  mapInstance.on('zoomstart', handleMapZoomStart);
+  mapInstance.on('moveend', () => {
+    handleMapInteractionEnd();
+    scheduleStationMarkerRender();
+  });
   mapInstance.on('zoomend', () => {
-    renderStationMarkers();
+    handleMapZoomEnd();
+    scheduleStationMarkerRender();
   });
 
+  lastObservedCenter = { ...defaultCenter };
   renderUserLocation();
   renderStationMarkers();
 
@@ -197,7 +259,6 @@ const invalidateSize = () => {
 const panToStation = (station: Station) => {
   if (!mapInstance) return;
   mapInstance.setView([station.latitude, station.longitude], 16, { animate: true });
-  renderStationMarkers();
 };
 
 defineExpose({
@@ -208,8 +269,11 @@ defineExpose({
 const renderUserLocation = () => {
   if (!mapInstance || !L || !locationState.value.coords) return;
 
+  const coords = locationState.value.coords;
+
   if (userMarker) {
-    userMarker.remove();
+    userMarker.setLatLng([coords.lat, coords.lng]);
+    return;
   }
 
   const userIcon = L.divIcon({
@@ -219,86 +283,240 @@ const renderUserLocation = () => {
     iconAnchor: [8, 8],
   });
 
-  userMarker = L.marker([locationState.value.coords.lat, locationState.value.coords.lng], {
+  userMarker = L.marker([coords.lat, coords.lng], {
     icon: userIcon,
     zIndexOffset: 600,
   }).addTo(mapInstance);
 };
 
+const getMarkerKey = (item: ClusterGroup) => {
+  if (!item.isCluster) return `station:${item.stations[0].id}`;
+  return `cluster:${item.stations.map((station) => station.id).sort().join('|')}`;
+};
+
+const getMarkerSignature = (item: ClusterGroup) => {
+  if (item.isCluster) {
+    return `cluster:${item.count}:${item.minPrice ?? 'none'}`;
+  }
+
+  const station = item.stations[0];
+  const isSelected = props.selectedStation?.id === station.id;
+  const isHovered = props.hoveredStationId === station.id;
+  const isFavoriteStation = isFavorite(station.id);
+
+  return [
+    station.id,
+    station.price_tier || 'medium',
+    station.selected_fuel_price ?? 'none',
+    isFavoriteStation ? 'favorite' : 'regular',
+    isSelected || isHovered ? 'selected' : 'regular',
+  ].join(':');
+};
+
+const createMarkerIcon = (item: ClusterGroup): any => {
+  if (item.isCluster) {
+    const minPriceStr = item.minPrice ? item.minPrice.toFixed(3) : '---';
+    return L.divIcon({
+      className: 'clean-cluster-wrapper',
+      html: `
+        <div class="clean-cluster-pin">
+          <span class="cluster-count">${item.count}</span>
+          <span class="cluster-price tabular-nums">${minPriceStr} €</span>
+        </div>
+      `,
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+    });
+  }
+
+  const station = item.stations[0];
+  const tier = station.price_tier || 'medium';
+  const isSelected = props.selectedStation?.id === station.id;
+  const isHovered = props.hoveredStationId === station.id;
+  const priceStr = station.selected_fuel_price ? station.selected_fuel_price.toFixed(3) : '---';
+  const isFavoriteStation = isFavorite(station.id);
+  const favoriteIcon = isFavoriteStation ? FAVORITE_HEART_ICON : '';
+  const markerWidth = isFavoriteStation ? 92 : 74;
+
+  return L.divIcon({
+    className: 'airbnb-pin-wrapper',
+    html: `
+      <div class="airbnb-price-pin pin-${tier} ${isSelected || isHovered ? 'pin-selected' : ''}">
+        ${favoriteIcon}
+        <span class="price-val tabular-nums">${priceStr} €</span>
+      </div>
+    `,
+    iconSize: [markerWidth, 28],
+    iconAnchor: [markerWidth / 2, 14],
+  });
+};
+
+const removeMarker = (key: string, record: { marker: any }) => {
+  if (markersLayer?.hasLayer(record.marker)) {
+    markersLayer.removeLayer(record.marker);
+  }
+  markerMap.delete(key);
+};
+
+const getViewportStations = () => {
+  if (!mapInstance) return props.stations;
+
+  const bounds = mapInstance.getBounds().pad(0.35);
+  return props.stations.filter((station) => bounds.contains([station.latitude, station.longitude]));
+};
+
 const renderStationMarkers = () => {
   if (!mapInstance || !L || !markersLayer) return;
 
-  markersLayer.clearLayers();
-  markerMap.clear();
+  if (isMapInteracting) {
+    queuedMarkerRender = true;
+    return;
+  }
 
-  if (props.stations.length === 0) return;
+  const viewportStations = getViewportStations();
+
+  if (viewportStations.length === 0) {
+    markerMap.forEach((record) => {
+      if (markersLayer.hasLayer(record.marker)) markersLayer.removeLayer(record.marker);
+    });
+    markerMap.clear();
+    return;
+  }
 
   const currentZoom = mapInstance.getZoom();
-  const clusters = computeClusters(props.stations, currentZoom);
+  const clusters = computeClusters(viewportStations, currentZoom);
+  const visibleMarkerKeys = new Set<string>();
 
-  clusters.forEach((item) => {
-    if (item.isCluster) {
-      const minPriceStr = item.minPrice ? item.minPrice.toFixed(3) : '---';
-      const clusterIcon = L.divIcon({
-        className: 'clean-cluster-wrapper',
-        html: `
-          <div class="clean-cluster-pin">
-            <span class="cluster-count">${item.count}</span>
-            <span class="cluster-price tabular-nums">${minPriceStr} €</span>
-          </div>
-        `,
-        iconSize: [44, 44],
-        iconAnchor: [22, 22],
-      });
+  for (const item of clusters) {
+    const key = getMarkerKey(item);
+    const signature = getMarkerSignature(item);
+    const existing = markerMap.get(key);
+    const marker = existing?.marker || L.marker([item.latitude, item.longitude], {
+      icon: createMarkerIcon(item),
+      zIndexOffset: item.isCluster ? 200 : props.selectedStation?.id === item.stations[0].id ? 1000 : 100,
+    });
 
-      const marker = L.marker([item.latitude, item.longitude], {
-        icon: clusterIcon,
-        zIndexOffset: 200,
-      }).on('click', () => {
-        light();
-        const bounds = L.latLngBounds(item.stations.map((s) => [s.latitude, s.longitude]));
-        mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
-      });
-
-      marker.addTo(markersLayer);
-    } else {
-      const station = item.stations[0];
-      const tier = station.price_tier || 'medium';
-      const isSelected = props.selectedStation?.id === station.id;
-      const isHovered = props.hoveredStationId === station.id;
-      const priceStr = station.selected_fuel_price ? station.selected_fuel_price.toFixed(3) : '---';
-      const isFavoriteStation = isFavorite(station.id);
-      const favoriteIcon = isFavoriteStation ? FAVORITE_HEART_ICON : '';
-      const markerWidth = isFavoriteStation ? 92 : 74;
-
-      const customIcon = L.divIcon({
-        className: 'airbnb-pin-wrapper',
-        html: `
-          <div class="airbnb-price-pin pin-${tier} ${isSelected || isHovered ? 'pin-selected' : ''}">
-            ${favoriteIcon}
-            <span class="price-val tabular-nums">${priceStr} €</span>
-          </div>
-        `,
-        iconSize: [markerWidth, 28],
-        iconAnchor: [markerWidth / 2, 14],
-      });
-
-      const marker = L.marker([station.latitude, station.longitude], {
-        icon: customIcon,
-        zIndexOffset: isSelected ? 1000 : 100,
-      }).on('click', (e: any) => {
-        light();
-        L.DomEvent.stopPropagation(e);
-        emit('select-station', station);
-        mapInstance.panTo([station.latitude, station.longitude], {
-          animate: true,
-          duration: 0.35,
+    if (!existing) {
+      if (item.isCluster) {
+        marker.on('click', () => {
+          light();
+          const current = markerMap.get(key);
+          const stations = current?.stations || item.stations;
+          const bounds = L.latLngBounds(stations.map((station) => [station.latitude, station.longitude]));
+          mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
         });
-      });
-
+      } else {
+        marker.on('click', (e: any) => {
+          light();
+          L.DomEvent.stopPropagation(e);
+          const current = markerMap.get(key);
+          const station = current?.stations[0] || item.stations[0];
+          emit('select-station', station);
+          mapInstance.panTo([station.latitude, station.longitude], {
+            animate: true,
+            duration: 0.35,
+          });
+        });
+      }
       marker.addTo(markersLayer);
-      markerMap.set(station.id, marker);
+    } else if (existing.signature !== signature) {
+      marker.setIcon(createMarkerIcon(item));
     }
+
+    const currentLatLng = marker.getLatLng();
+    if (currentLatLng.lat !== item.latitude || currentLatLng.lng !== item.longitude) {
+      marker.setLatLng([item.latitude, item.longitude]);
+    }
+    marker.setZIndexOffset(
+      item.isCluster ? 200 : props.selectedStation?.id === item.stations[0].id ? 1000 : 100
+    );
+    markerMap.set(key, { marker, signature, stations: item.stations });
+    visibleMarkerKeys.add(key);
+  }
+
+  markerMap.forEach((record, key) => {
+    if (!visibleMarkerKeys.has(key)) removeMarker(key, record);
+  });
+};
+
+const cancelScheduledMarkerRender = () => {
+  if (renderFrameId !== null) {
+    window.cancelAnimationFrame(renderFrameId);
+    renderFrameId = null;
+  }
+  if (renderTimer !== null) {
+    window.clearTimeout(renderTimer);
+    renderTimer = null;
+  }
+};
+
+const scheduleStationMarkerRender = (delay = 0) => {
+  queuedMarkerRender = true;
+  if (isMapInteracting || typeof window === 'undefined') return;
+
+  cancelScheduledMarkerRender();
+
+  if (delay > 0) {
+    renderTimer = window.setTimeout(() => {
+      renderTimer = null;
+      scheduleStationMarkerRender();
+    }, delay);
+    return;
+  }
+
+  renderFrameId = window.requestAnimationFrame(() => {
+    renderFrameId = null;
+    if (isMapInteracting) return;
+    if (!queuedMarkerRender) return;
+    queuedMarkerRender = false;
+    renderStationMarkers();
+  });
+};
+
+const handleMapInteractionStart = () => {
+  isMapInteracting = true;
+  cancelScheduledMarkerRender();
+  mapContainer.value?.classList.add('map--interacting');
+  if (interactionEndTimer !== null) {
+    window.clearTimeout(interactionEndTimer);
+    interactionEndTimer = null;
+  }
+};
+
+const handleMapInteractionEnd = () => {
+  if (typeof window === 'undefined') return;
+  if (interactionEndTimer !== null) window.clearTimeout(interactionEndTimer);
+  interactionEndTimer = window.setTimeout(() => {
+    interactionEndTimer = null;
+    isMapInteracting = false;
+    mapContainer.value?.classList.remove('map--interacting');
+    if (queuedMarkerRender) scheduleStationMarkerRender();
+  }, 70);
+};
+
+const handleMapZoomStart = () => {
+  handleMapInteractionStart();
+  mapContainer.value?.classList.add('map--zooming');
+};
+
+const handleMapZoomEnd = () => {
+  mapContainer.value?.classList.remove('map--zooming');
+  handleMapInteractionEnd();
+};
+
+const updateMapCenter = (center: Coordinates | null) => {
+  if (!mapInstance || !center) return;
+
+  const previous = lastObservedCenter;
+  lastObservedCenter = { ...center };
+  if (!previous) return;
+
+  const changed = Math.abs(previous.lat - center.lat) > 0.0001 || Math.abs(previous.lng - center.lng) > 0.0001;
+  if (!changed || isMapInteracting) return;
+
+  mapInstance.flyTo([center.lat, center.lng], mapInstance.getZoom(), {
+    animate: true,
+    duration: 0.55,
   });
 };
 
@@ -314,7 +532,7 @@ const zoomOut = () => {
 
 const centerOnUser = async () => {
   medium();
-  if (!locationState.value.coords) {
+  if (locationState.value.name !== 'Mi Ubicación actual') {
     try {
       await requestCurrentLocation();
     } catch (e) {
@@ -346,35 +564,38 @@ const handleNavigate = () => {
 
 watch(
   () => props.stations,
-  () => renderStationMarkers(),
+  () => scheduleStationMarkerRender(),
   { deep: false }
 );
 
 watch(
   () => props.selectedStation,
-  (newVal) => {
-    if (newVal) {
-      renderStationMarkers();
-    }
-  }
+  () => scheduleStationMarkerRender()
 );
 
 watch(
   () => props.hoveredStationId,
-  () => {
-    if (!props.selectedStation) renderStationMarkers();
-  }
+  () => scheduleStationMarkerRender()
 );
 
 watch(
   favorites,
-  () => renderStationMarkers(),
+  () => scheduleStationMarkerRender(),
   { deep: true }
 );
 
 watch(
   () => locationState.value.coords,
-  () => renderUserLocation()
+  (coords) => {
+    renderUserLocation();
+    updateMapCenter(coords);
+  }
+);
+
+watch(
+  () => props.center,
+  (center) => updateMapCenter(center || null),
+  { deep: true }
 );
 
 watch(
@@ -394,6 +615,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('orientationchange', invalidateSize);
   window.removeEventListener('resize', invalidateSize);
   resizeObserver?.disconnect();
+  cancelScheduledMarkerRender();
+  if (interactionEndTimer !== null) window.clearTimeout(interactionEndTimer);
+  markerMap.clear();
   if (mapInstance) {
     mapInstance.remove();
     mapInstance = null;
