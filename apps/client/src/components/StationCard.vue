@@ -75,6 +75,7 @@ const handleFavoriteClick = (e: Event) => {
         <button
           class="fav-btn"
           :class="{ active: isFav }"
+          :aria-pressed="isFav"
           @click="handleFavoriteClick"
           :aria-label="isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'"
         >

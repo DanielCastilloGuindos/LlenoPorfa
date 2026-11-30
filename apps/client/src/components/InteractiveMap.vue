@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { Navigation, Plus, Minus, X } from 'lucide-vue-next';
+import { Navigation, Plus, Minus, X, Heart } from 'lucide-vue-next';
 import type { Station, Coordinates } from '../types';
 import { useGeolocation } from '../composables/useGeolocation';
 import { useStations } from '../composables/useStations';
@@ -42,7 +42,7 @@ let lastObservedCenter: Coordinates | null = null;
 const { locationState, requestCurrentLocation } = useGeolocation();
 const { calculateTankSavings, fuel } = useStations();
 const { registerPendingVisit } = useVisitDetector();
-const { favorites, isFavorite } = useFavorites();
+const { favorites, isFavorite, toggleFavorite } = useFavorites();
 const { light, medium } = useHaptics();
 
 // 100% Free OpenStreetMap tile URL (Token-free and API-key free)
@@ -562,6 +562,12 @@ const handleNavigate = () => {
   }
 };
 
+const toggleSelectedFavorite = () => {
+  if (!props.selectedStation) return;
+  toggleFavorite(props.selectedStation);
+  light();
+};
+
 watch(
   () => props.stations,
   () => scheduleStationMarkerRender(),
@@ -684,6 +690,16 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="action-col" @click.stop>
+          <button
+            class="preview-favorite-btn"
+            :class="{ active: isFavorite(selectedStation.id) }"
+            type="button"
+            :aria-pressed="isFavorite(selectedStation.id)"
+            :aria-label="isFavorite(selectedStation.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'"
+            @click.stop="toggleSelectedFavorite"
+          >
+            <Heart :size="18" :fill="isFavorite(selectedStation.id) ? 'currentColor' : 'none'" />
+          </button>
           <div class="price-box tabular-nums">
             <span class="price-val">
               {{
@@ -885,7 +901,41 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-end;
     gap: 6px;
+    padding-top: 30px;
     flex-shrink: 0;
+
+    .preview-favorite-btn {
+      position: absolute;
+      top: 8px;
+      right: 44px;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-full);
+      color: var(--text-muted);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-color);
+      transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+
+      &:hover {
+        color: #ef4444;
+      }
+
+      &:active {
+        transform: scale(0.94);
+      }
+
+      &.active {
+        color: #ef4444;
+        background: rgba(239, 68, 68, 0.1);
+        border-color: rgba(239, 68, 68, 0.3);
+      }
+    }
 
     .price-box {
       display: flex;

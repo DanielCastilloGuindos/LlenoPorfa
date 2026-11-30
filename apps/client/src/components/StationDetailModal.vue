@@ -303,6 +303,7 @@ watch(
           <button
             class="action-btn fav-btn"
             :class="{ active: isFav }"
+            :aria-pressed="isFav"
             @click="handleFavoriteClick"
             :aria-label="isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'"
           >
@@ -336,7 +337,7 @@ watch(
             title="Indica cuándo llenoPorfa recibió y guardó los últimos datos disponibles"
           >
             <RefreshCw :size="12" aria-hidden="true" />
-            <span>Sincronizado por llenoPorfa · {{ syncLabel }}</span>
+            <span>Última actualización: {{ syncLabel }}</span>
           </div>
           <div v-if="dataSourceLabel || hasEstimatedPrices" class="data-provenance-note">
             <Info v-if="hasEstimatedPrices" :size="12" aria-hidden="true" />

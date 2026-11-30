@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { MapPin } from 'lucide-vue-next';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import { Heart, MapPin } from 'lucide-vue-next';
 import type { Station, Coordinates } from '../types';
+import { useFavorites } from '../composables/useFavorites';
 
 const props = defineProps<{
   station: Station;
@@ -11,6 +12,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'open-on-map', station: Station): void;
 }>();
+
+const { isFavorite, toggleFavorite } = useFavorites();
+const isFav = computed(() => isFavorite(props.station.id));
+
+const handleFavoriteClick = () => {
+  toggleFavorite(props.station);
+};
 
 const miniMapContainer = ref<HTMLElement | null>(null);
 let miniMapInstance: any = null;
@@ -141,6 +149,16 @@ onBeforeUnmount(() => {
     @keydown.enter.prevent="emit('open-on-map', station)"
   >
     <div ref="miniMapContainer" class="mini-map-element"></div>
+    <button
+      class="mini-map-favorite"
+      :class="{ active: isFav }"
+      type="button"
+      :aria-pressed="isFav"
+      :aria-label="isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'"
+      @click.stop="handleFavoriteClick"
+    >
+      <Heart :size="17" :fill="isFav ? 'currentColor' : 'none'" />
+    </button>
     <div class="mini-map-badge">
       <MapPin :size="12" />
       <span>Abrir en mapa</span>
@@ -204,6 +222,41 @@ onBeforeUnmount(() => {
   font-weight: 600;
   box-shadow: var(--shadow-sm);
   pointer-events: none;
+}
+
+.mini-map-favorite {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 400;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+
+  &:hover {
+    color: #ef4444;
+    background: var(--bg-surface-subtle);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &.active {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+  }
 }
 
 .mini-map-legend {
