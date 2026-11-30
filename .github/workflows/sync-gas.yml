@@ -1,0 +1,50 @@
+name: Sync gas prices
+
+on:
+  schedule:
+    # GitHub Actions runs schedules in UTC. Avoid minute 0 because GitHub may
+    # delay jobs scheduled at the start of an hour.
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync-gas:
+    name: Sync gas catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_URL: ${{ vars.LLENOPORFA_API_URL || 'https://lleno-porfa.vercel.app' }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Validate configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$CRON_SECRET" ]]; then
+            echo '::error::The CRON_SECRET Actions secret is not configured.'
+            exit 1
+          fi
+
+          if [[ ! "$API_URL" =~ ^https?:// ]]; then
+            echo '::error::LLENOPORFA_API_URL must be an absolute HTTP(S) URL.'
+            exit 1
+          fi
+
+      - name: Trigger gas synchronization
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header 'Accept: application/json' \
+            "${API_URL%/}/api/sync?target=gas"

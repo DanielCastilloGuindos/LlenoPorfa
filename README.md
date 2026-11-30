@@ -181,7 +181,8 @@ La configuración de [`vercel.json`](vercel.json) define:
 - Build del cliente y del panel como sitios estáticos.
 - Functions Node para la API principal.
 - Functions Rust para telemetría.
-- Cron jobs de sincronización.
+- Cron jobs diarios de sincronización; la gasolina, que se actualiza cada cuatro horas,
+  se ejecuta desde GitHub Actions para no superar el límite del plan Hobby.
 - Rutas `/api/*`, `/manager/*` y recursos de la PWA.
 
 Al iniciar la API se crea el esquema base y se aplican las migraciones SQL pendientes registradas en `schema_migrations`. No es necesario ejecutar manualmente la migración de una base existente.
@@ -205,6 +206,23 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 Después de una sincronización correcta, `lastSync.gas` en `/api/sync/status` y la marca `updated_at` de `/api/stations` deben reflejar la nueva carga. La interfaz vuelve a consultar estaciones al recuperar el foco y cada 15 minutos.
+
+### Sincronización de gasolina con GitHub Actions
+
+Vercel Hobby no permite expresiones que se ejecuten más de una vez al día, por lo que
+la sincronización de gasolina se programa en el workflow
+[`.github/workflows/sync-gas.yml`](.github/workflows/sync-gas.yml) cada cuatro horas.
+El workflow llama al mismo endpoint protegido de Vercel y conserva el resto de cron
+diarios en `vercel.json`.
+
+Configura en **Settings → Secrets and variables → Actions**:
+
+- El secreto `CRON_SECRET`, con exactamente el mismo valor configurado en Vercel.
+- La variable opcional `LLENOPORFA_API_URL`, si la API usa un dominio distinto de
+  `https://lleno-porfa.vercel.app`.
+
+El workflow se puede lanzar también manualmente desde la pestaña **Actions** para
+comprobar la configuración. Las expresiones `schedule` de GitHub Actions usan UTC.
 
 ## Aplicación nativa
 

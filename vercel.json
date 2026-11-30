@@ -42,10 +42,6 @@
   ],
   "crons": [
     {
-      "path": "/api/sync?target=gas",
-      "schedule": "0 */4 * * *"
-    },
-    {
       "path": "/api/sync?target=electric",
       "schedule": "15 6 * * *"
     },
