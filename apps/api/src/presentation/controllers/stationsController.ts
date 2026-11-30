@@ -66,7 +66,7 @@ export async function handleGetStations(url: URL): Promise<Response> {
     status: 200,
     headers: {
       ...corsHeaders,
-      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60',
+      'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=30',
     },
   });
 }

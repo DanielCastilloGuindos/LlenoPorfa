@@ -13,6 +13,17 @@ class InMemoryStationRepository implements StationRepository {
   async saveBatch(stations: Station[]): Promise<void> {
     this.stations.push(...stations);
   }
+  async deactivateMissing(type: StationType, externalIds: string[]): Promise<number> {
+    const receivedIds = new Set(externalIds);
+    let deactivated = 0;
+    for (const station of this.stations) {
+      if (station.type === type && station.isActive && !receivedIds.has(station.externalId)) {
+        station.isActive = false;
+        deactivated++;
+      }
+    }
+    return deactivated;
+  }
   async findById(id: string): Promise<Station | null> {
     return this.stations.find((s) => s.id === id) || null;
   }
@@ -54,7 +65,7 @@ class InMemoryStationRepository implements StationRepository {
       hydrogen: this.stations.filter((s) => s.type === 'hydrogen').length,
     };
   }
-  async getLastSyncTime(): Promise<number | null> {
+  async getLastSyncTime(_type?: StationType): Promise<number | null> {
     return Date.now();
   }
 }
@@ -126,6 +137,7 @@ describe('GetStationsUseCase', () => {
     expect(res.stations[1].priceTier).toBe('high');
     expect(res.min_price).toBe(1.45);
     expect(res.max_price).toBe(1.75);
+    expect(res.updated_at).toBeGreaterThan(0);
   });
 
   it('correctly retrieves electric and hydrogen stations', async () => {

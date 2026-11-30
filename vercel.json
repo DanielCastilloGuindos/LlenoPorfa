@@ -8,7 +8,7 @@
       "src": "apps/api/api/*.ts",
       "use": "@vercel/node",
       "config": {
-        "maxDuration": 10,
+        "maxDuration": 30,
         "memory": 1024,
         "includeFiles": [
           "apps/api/src/infrastructure/database/schema.sql",
@@ -41,8 +41,16 @@
   ],
   "crons": [
     {
-      "path": "/api/sync?target=all",
-      "schedule": "0 6 * * *"
+      "path": "/api/sync?target=gas",
+      "schedule": "0 */4 * * *"
+    },
+    {
+      "path": "/api/sync?target=electric",
+      "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/sync?target=hydrogen",
+      "schedule": "30 6 * * *"
     },
     {
       "path": "/api/sync?target=crude",
@@ -69,7 +77,7 @@
       "src": "/api/stations",
       "dest": "/apps/api/api/stations.ts",
       "headers": {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60"
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=30"
       }
     },
     {

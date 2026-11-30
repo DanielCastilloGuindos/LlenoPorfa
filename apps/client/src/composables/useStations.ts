@@ -40,6 +40,7 @@ const stats = ref<{
   avgPrice: null,
   count: 0,
 });
+const updatedAt = ref<number | null>(null);
 
 const filtersCatalog = ref<FiltersApiResponse>({
   fuels: [
@@ -119,6 +120,7 @@ export function useStations() {
           avgPrice: data.average_price,
           count: data.count,
         };
+        updatedAt.value = data.updated_at ?? null;
         isOfflineMode.value = true;
         return true;
       }
@@ -146,7 +148,7 @@ export function useStations() {
       }
       params.append('sort', sort.value);
 
-      const res = await fetch(apiUrl(`/api/stations?${params.toString()}`));
+      const res = await fetch(apiUrl(`/api/stations?${params.toString()}`), { cache: 'no-store' });
       if (!res.ok) {
         let msg = `HTTP error ${res.status}`;
         try {
@@ -166,6 +168,7 @@ export function useStations() {
         avgPrice: data.average_price,
         count: data.count,
       };
+      updatedAt.value = data.updated_at ?? null;
       isOfflineMode.value = false;
       saveStationsToOfflineStorage(data);
 
@@ -229,6 +232,7 @@ export function useStations() {
     error,
     isOfflineMode,
     stats,
+    updatedAt,
     filtersCatalog,
     selectedStation,
     hoveredStationId,

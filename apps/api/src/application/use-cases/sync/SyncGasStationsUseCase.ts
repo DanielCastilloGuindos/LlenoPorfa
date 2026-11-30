@@ -12,13 +12,20 @@ export class SyncGasStationsUseCase {
     try {
       console.log('[SyncGasStationsUseCase] Starting MITECO fuel stations sync...');
       const { stations, prices } = await this.mitecoClient.fetchAllStations();
+      if (stations.length === 0) {
+        throw new Error('MITECO returned no fuel stations; existing data was kept unchanged.');
+      }
 
       await this.stationRepo.saveBatch(stations);
       await this.stationRepo.saveDailyPricesBatch(prices);
+      const deactivated = await this.stationRepo.deactivateMissing(
+        'gas',
+        stations.map((station) => station.externalId)
+      );
 
       const durationMs = Date.now() - start;
       console.log(
-        `[SyncGasStationsUseCase] Synced ${stations.length} gas stations and ${prices.length} price records in ${durationMs}ms`
+        `[SyncGasStationsUseCase] Synced ${stations.length} gas stations, ${prices.length} price records and deactivated ${deactivated} stale stations in ${durationMs}ms`
       );
 
       return {

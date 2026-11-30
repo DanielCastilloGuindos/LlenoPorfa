@@ -6,15 +6,32 @@ import { LibSqlStationRepository } from '../../infrastructure/database/LibSqlSta
 import { LibSqlMarketRepository } from '../../infrastructure/database/LibSqlMarketRepository.js';
 import { corsHeaders } from './stationsController.js';
 
-const stationRepo = new LibSqlStationRepository();
-const marketRepo = new LibSqlMarketRepository();
+let syncServices: {
+  stationRepo: LibSqlStationRepository;
+  syncGas: SyncGasStationsUseCase;
+  syncElectric: SyncElectricStationsUseCase;
+  syncHydrogen: SyncHydrogenStationsUseCase;
+  syncCrude: SyncCrudeOilPriceUseCase;
+} | null = null;
 
-const syncGas = new SyncGasStationsUseCase(stationRepo);
-const syncElectric = new SyncElectricStationsUseCase(stationRepo);
-const syncHydrogen = new SyncHydrogenStationsUseCase(stationRepo);
-const syncCrude = new SyncCrudeOilPriceUseCase(marketRepo);
+function getSyncServices() {
+  if (syncServices) return syncServices;
+
+  const stationRepo = new LibSqlStationRepository();
+  const marketRepo = new LibSqlMarketRepository();
+  syncServices = {
+    stationRepo,
+    syncGas: new SyncGasStationsUseCase(stationRepo),
+    syncElectric: new SyncElectricStationsUseCase(stationRepo),
+    syncHydrogen: new SyncHydrogenStationsUseCase(stationRepo),
+    syncCrude: new SyncCrudeOilPriceUseCase(marketRepo),
+  };
+
+  return syncServices;
+}
 
 export async function handleSyncGas(): Promise<Response> {
+  const { syncGas } = getSyncServices();
   const result = await syncGas.execute();
   return new Response(JSON.stringify(result), {
     status: result.success ? 200 : 500,
@@ -23,6 +40,7 @@ export async function handleSyncGas(): Promise<Response> {
 }
 
 export async function handleSyncElectric(): Promise<Response> {
+  const { syncElectric } = getSyncServices();
   const result = await syncElectric.execute();
   return new Response(JSON.stringify(result), {
     status: result.success ? 200 : 500,
@@ -31,6 +49,7 @@ export async function handleSyncElectric(): Promise<Response> {
 }
 
 export async function handleSyncHydrogen(): Promise<Response> {
+  const { syncHydrogen } = getSyncServices();
   const result = await syncHydrogen.execute();
   return new Response(JSON.stringify(result), {
     status: result.success ? 200 : 500,
@@ -39,6 +58,7 @@ export async function handleSyncHydrogen(): Promise<Response> {
 }
 
 export async function handleSyncCrude(): Promise<Response> {
+  const { syncCrude } = getSyncServices();
   const result = await syncCrude.execute();
   return new Response(JSON.stringify(result), {
     status: result.success ? 200 : 500,
@@ -47,6 +67,7 @@ export async function handleSyncCrude(): Promise<Response> {
 }
 
 export async function handleSyncAll(): Promise<Response> {
+  const { syncGas, syncElectric, syncHydrogen, syncCrude } = getSyncServices();
   const start = Date.now();
   console.log('[SyncController] Executing full sync pipeline (gas, electric, hydrogen, crude)...');
 
@@ -79,6 +100,7 @@ export async function handleSyncAll(): Promise<Response> {
 }
 
 export async function handleGetSyncStatus(): Promise<Response> {
+  const { stationRepo } = getSyncServices();
   const [counts, lastGas, lastElectric, lastHydrogen] = await Promise.all([
     stationRepo.countByType(),
     stationRepo.getLastSyncTime('gas'),

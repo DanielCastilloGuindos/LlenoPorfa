@@ -71,6 +71,7 @@ export interface StationsApiResponse {
   average_price: number | null;
   min_price: number | null;
   max_price: number | null;
+  updated_at: number | null;
   stations: Station[];
 }
 

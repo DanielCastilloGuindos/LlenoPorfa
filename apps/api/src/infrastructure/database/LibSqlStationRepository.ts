@@ -140,6 +140,32 @@ export class LibSqlStationRepository implements StationRepository {
     }
   }
 
+  async deactivateMissing(type: StationType, externalIds: string[]): Promise<number> {
+    if (externalIds.length === 0) return 0;
+
+    const current = await this.client.execute({
+      sql: `SELECT id, external_id FROM stations WHERE type = ? AND is_active = 1`,
+      args: [type],
+    });
+    const receivedIds = new Set(externalIds.map((externalId) => externalId.trim()));
+    const staleIds = (current.rows as any[])
+      .filter((row) => !receivedIds.has(String(row.external_id)))
+      .map((row) => String(row.id));
+
+    for (let i = 0; i < staleIds.length; i += WRITE_BATCH_SIZE) {
+      const chunk = staleIds.slice(i, i + WRITE_BATCH_SIZE);
+      await this.client.batch(
+        chunk.map((id) => ({
+          sql: `UPDATE stations SET is_active = 0 WHERE id = ?`,
+          args: [id],
+        })),
+        'write'
+      );
+    }
+
+    return staleIds.length;
+  }
+
   async findById(id: string): Promise<Station | null> {
     const res = await this.client.execute({
       sql: `

@@ -67,6 +67,29 @@ describe('Vercel API entrypoints', () => {
     }
   });
 
+  it('rejects production sync requests when CRON_SECRET is missing', async () => {
+    const previousVercel = process.env.VERCEL;
+    const previousCronSecret = process.env.CRON_SECRET;
+
+    process.env.VERCEL = '1';
+    delete process.env.CRON_SECRET;
+
+    try {
+      const module = await import('../api/sync.ts');
+      const { response, recorder } = createResponse();
+      await module.default(createRequest('/api/sync?target=gas'), response);
+
+      expect(recorder.statusCode).toBe(503);
+      expect(JSON.parse(recorder.body).error).toContain('CRON_SECRET');
+    } finally {
+      if (previousVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = previousVercel;
+
+      if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = previousCronSecret;
+    }
+  });
+
   it('imports the ESM stations handler and executes the Request routing path', async () => {
     const module = await import('../api/stations.ts');
     expect(typeof module.default).toBe('function');

@@ -151,6 +151,8 @@ export class GetStationsUseCase {
       return pA - pB || dA - dB;
     });
 
+    const updatedAt = await this.stationRepo.getLastSyncTime(targetType);
+
     return {
       count: filtered.length,
       fuel,
@@ -159,6 +161,7 @@ export class GetStationsUseCase {
       average_price: avgPrice,
       min_price: minPrice,
       max_price: maxPrice,
+      updated_at: updatedAt,
       stations: filtered,
     };
   }

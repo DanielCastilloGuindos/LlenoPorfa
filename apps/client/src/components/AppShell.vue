@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { AlertTriangle, MapPin, X } from 'lucide-vue-next';
 import type { TabId, Station } from '../types';
 import NavigationBar from './NavigationBar.vue';
@@ -47,6 +47,7 @@ const {
   fetchFilters,
   fetchStations,
   selectStation,
+  updatedAt,
 } = useStations();
 
 const { locationState, requestCurrentLocation, dismissError, popularLocations, setManualLocation } =
@@ -165,6 +166,14 @@ const handleSelectManualCity = (name: string, coords: { lat: number; lng: number
   fetchStations();
 };
 
+const refreshStationsWhenVisible = () => {
+  if (document.visibilityState === 'visible') {
+    fetchStations().catch(() => {});
+  }
+};
+
+let stationRefreshInterval: ReturnType<typeof setInterval> | null = null;
+
 watch(stations, () => {
   if (!detailModalStation.value) {
     checkUrlStation();
@@ -172,6 +181,10 @@ watch(stations, () => {
 });
 
 onMounted(async () => {
+  document.addEventListener('visibilitychange', refreshStationsWhenVisible);
+  window.addEventListener('focus', refreshStationsWhenVisible);
+  stationRefreshInterval = window.setInterval(refreshStationsWhenVisible, 15 * 60 * 1000);
+
   handleUrlShortcuts();
   // Fetch market data immediately without blocking geolocation or filters
   fetchMarketData().catch(() => {});
@@ -192,6 +205,14 @@ onMounted(async () => {
     const isDiesel = fuel.value === 'diesel_a' || fuel.value === 'diesel_premium';
     const currentAvg = stats.value.avgPrice ?? undefined;
     fetchMarketData(isDiesel ? undefined : currentAvg, isDiesel ? currentAvg : undefined).catch(() => {});
+  }
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshStationsWhenVisible);
+  window.removeEventListener('focus', refreshStationsWhenVisible);
+  if (stationRefreshInterval) {
+    window.clearInterval(stationRefreshInterval);
   }
 });
 </script>
@@ -247,6 +268,7 @@ onMounted(async () => {
                 :loading="loading"
                 :error="error"
                 :selected-station-id="selectedStation?.id"
+                :updated-at="updatedAt"
                 @select="handleStationSelect"
               />
             </div>

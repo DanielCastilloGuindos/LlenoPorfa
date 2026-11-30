@@ -11,6 +11,7 @@ const props = defineProps<{
   loading: boolean;
   error: string | null;
   selectedStationId?: string | null;
+  updatedAt?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +34,12 @@ const visibleStations = computed(() => {
 const hasMore = computed(() => {
   return visibleCount.value < props.stations.length;
 });
+
+const formatUpdatedAt = (timestamp: number) =>
+  new Intl.DateTimeFormat('es-ES', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date(timestamp));
 
 const loadMore = () => {
   if (hasMore.value) {
@@ -108,6 +115,10 @@ onBeforeUnmount(() => {
       <WifiOff :size="14" />
       <span>Modo sin conexión (mostrando últimos datos guardados)</span>
     </div>
+    <div v-if="updatedAt" class="data-freshness">
+      {{ isOfflineMode ? 'Últimos datos oficiales guardados' : 'Datos oficiales actualizados' }}:
+      {{ formatUpdatedAt(updatedAt) }}
+    </div>
 
     <!-- Error State -->
     <div v-if="error" class="error-container">
@@ -179,6 +190,13 @@ onBeforeUnmount(() => {
   [data-theme="dark"] & {
     color: #fbbf24;
   }
+}
+
+.data-freshness {
+  margin: 10px 16px 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .cards-grid {

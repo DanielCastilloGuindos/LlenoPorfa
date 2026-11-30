@@ -76,7 +76,7 @@ serve({
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
-      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=300",
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=30",
       "Content-Type": "application/json; charset=utf-8",
     };
 
@@ -227,6 +227,7 @@ serve({
             average_price: avgPrice,
             min_price: minPrice,
             max_price: maxPrice,
+            updated_at: cacheTimestamp || null,
             stations: filtered,
           }),
           { headers: corsHeaders }
